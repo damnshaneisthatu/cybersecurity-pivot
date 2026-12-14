@@ -1,6 +1,6 @@
 /* Security Roadmap service worker.
    Bump CACHE when you change any file, so installed copies get the update. */
-const CACHE = "security-roadmap-v14";
+const CACHE = "security-roadmap-v15";
 const ASSETS = [
   "./",
   "./index.html",
@@ -13,13 +13,22 @@ const ASSETS = [
   "./icons/icon-512.png"
 ];
 
+function precache(cache, asset) {
+  /* "reload" skips the browser's HTTP cache, so a new worker never stores
+     the stale copy of a file that it was meant to replace. */
+  return fetch(new Request(asset, { cache: "reload" }))
+    .then((response) => {
+      if (response && response.status === 200) return cache.put(asset, response);
+      return null;
+    })
+    .catch(() => null);
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(CACHE)
-      .then((cache) =>
-        Promise.all(ASSETS.map((asset) => cache.add(asset).catch(() => null)))
-      )
+      .then((cache) => Promise.all(ASSETS.map((asset) => precache(cache, asset))))
       .then(() => self.skipWaiting())
   );
 });
