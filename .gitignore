@@ -1,0 +1,10 @@
+/freebuff-sites-build/
+
+# Local build output and hosting metadata
+dist/
+.wrangler/
+site.json
+sites.manifest.json
+
+# Test screenshots
+shots/

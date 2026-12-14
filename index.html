@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Security Roadmap · Shane</title>
+  <meta name="description" content="A calm, offline-first cybersecurity learning roadmap: phases, weekly rhythm, notes, and progress — all on this device.">
+  <meta name="theme-color" id="meta-theme" content="#f5f6f3">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Roadmap">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+  <script>
+    /* Apply the saved theme before first paint to avoid a flash. */
+    try {
+      var saved = JSON.parse(localStorage.getItem('shane-security-roadmap-v1') || '{}');
+      var choice = saved && saved.theme ? saved.theme : 'system';
+      var dark = choice === 'dark' || (choice === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      /* Hide the page before first paint when a passkey lock is saved. */
+      if (localStorage.getItem('shane-security-roadmap-passkey-lock')) {
+        document.documentElement.classList.add('is-locked');
+      }
+    } catch (e) {}
+  </script>
+  <script src="data.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <div class="brand">
+        <img class="brand-mark" src="icons/icon.svg" alt="" width="32" height="32">
+        <span class="brand-text">
+          <span class="brand-name">Security Roadmap</span>
+          <span class="brand-sub">Shane · blue team track</span>
+        </span>
+      </div>
+      <div class="header-actions">
+        <button class="btn btn-quiet" id="install-btn" type="button" hidden>Install</button>
+        <button class="btn btn-quiet theme-btn" id="theme-btn" type="button" aria-label="Theme: Auto. Activate to change." title="Theme: Auto">
+          <span class="theme-icon" id="theme-icon" aria-hidden="true">◐</span>
+          <span class="theme-label" id="theme-label">Auto</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap" id="main">
+    <h1 class="sr-only">Shane's cybersecurity learning roadmap</h1>
+
+    <!-- Dashboard -->
+    <section class="hero-card" aria-labelledby="dash-heading">
+      <div class="hero-main">
+        <h2 class="eyebrow" id="dash-heading">Overall progress</h2>
+        <p class="hero-number"><span id="overall-pct">0</span><span class="hero-symbol">%</span></p>
+        <p class="hero-count" id="overall-count">0 of 0 items complete</p>
+        <div class="bar bar-lg" id="overall-bar" role="progressbar" aria-label="Overall progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <span></span>
+        </div>
+        <p class="hero-note" id="hero-note">Starting up.</p>
+      </div>
+      <dl class="stats">
+        <div class="stat">
+          <dt>Current phase</dt>
+          <dd><span class="stat-strong" id="stat-phase">—</span><span class="stat-sub" id="stat-phase-sub">—</span></dd>
+        </div>
+        <div class="stat">
+          <dt>Current week</dt>
+          <dd><span class="stat-strong" id="stat-week">—</span><span class="stat-sub" id="stat-week-sub">—</span></dd>
+        </div>
+        <div class="stat">
+          <dt>Streak</dt>
+          <dd><span class="stat-strong" id="stat-streak">0 days</span><span class="stat-sub">days with a check</span></dd>
+        </div>
+        <div class="stat">
+          <dt>Study time</dt>
+          <dd><span class="stat-strong" id="stat-hours">0 min</span><span class="stat-sub" id="stat-hours-sub">of 6 h goal</span></dd>
+        </div>
+      </dl>
+    </section>
+
+    <!-- Next up -->
+    <section class="panel" aria-labelledby="next-heading">
+      <div class="panel-head">
+        <h2 id="next-heading">Next up</h2>
+        <span class="panel-note" id="next-count"></span>
+      </div>
+      <ul class="next-list" id="next-list"></ul>
+      <button class="btn btn-quiet btn-small next-more" id="next-more" type="button" hidden>Show more</button>
+      <p class="empty" id="next-empty" hidden>Every item is checked. Keep the write-ups and applications going.</p>
+    </section>
+
+    <!-- Weekly view -->
+    <section class="panel week-panel" id="week" aria-labelledby="week-title">
+      <div class="panel-head week-head">
+        <div>
+          <h2 id="week-title">Week</h2>
+          <p class="week-dates" id="week-dates"></p>
+        </div>
+        <div class="week-nav">
+          <button class="btn btn-quiet nav-btn" id="week-prev" type="button" aria-label="Previous week">←</button>
+          <button class="btn btn-quiet" id="week-today" type="button">This week</button>
+          <button class="btn btn-quiet nav-btn" id="week-next" type="button" aria-label="Next week">→</button>
+        </div>
+      </div>
+      <div class="week-grid">
+        <div class="week-col">
+          <h3 class="subhead">Suggested rhythm</h3>
+          <ul class="session-list" id="session-list"></ul>
+          <h3 class="subhead">In play</h3>
+          <ul class="week-items" id="week-items"></ul>
+          <p class="hint" id="week-empty" hidden>Nothing is scheduled this week. Review an earlier phase or get ahead.</p>
+        </div>
+        <div class="week-col">
+          <h3 class="subhead">Study time</h3>
+          <p class="hours-line"><strong id="hours-logged">0 min</strong><span class="muted">of <span id="hours-goal">6 h</span></span></p>
+          <div class="bar" id="hours-bar" role="progressbar" aria-label="Study time this week" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <span></span>
+          </div>
+          <p class="hint" id="hours-note"></p>
+          <form class="log-form" id="log-form" novalidate>
+            <label class="sr-only" for="log-minutes">Minutes to log for this week</label>
+            <input id="log-minutes" type="number" inputmode="numeric" min="1" max="600" step="5" value="30">
+            <button class="btn btn-primary" type="submit">Log study time</button>
+          </form>
+          <h3 class="subhead">Weekly review</h3>
+          <div id="review-fields"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Roadmap -->
+    <section class="roadmap" id="roadmap" aria-labelledby="roadmap-title">
+      <div class="section-head">
+        <div>
+          <h2 id="roadmap-title">The roadmap</h2>
+          <p class="section-sub">Six phases, 44 weeks. Check items off as you go. Your notes save on this device.</p>
+        </div>
+        <span class="panel-note" id="roadmap-count"></span>
+      </div>
+
+      <div class="toolbar">
+        <div class="search-field" role="search">
+          <span class="search-icon" aria-hidden="true">⌕</span>
+          <label class="sr-only" for="search">Search the roadmap</label>
+          <input id="search" type="search" placeholder="Search items, phases, tools" autocomplete="off" spellcheck="false">
+        </div>
+        <label class="switch">
+          <input id="hide-done" type="checkbox">
+          <span class="switch-track" aria-hidden="true"></span>
+          <span>Hide completed</span>
+        </label>
+      </div>
+      <div class="toolbar-sub">
+        <p class="filter-status" id="filter-status" role="status"></p>
+        <div class="toolbar-btns">
+          <button class="btn btn-quiet btn-small" id="expand-all" type="button">Expand all</button>
+          <button class="btn btn-quiet btn-small" id="collapse-all" type="button">Collapse all</button>
+        </div>
+      </div>
+
+      <div id="phases"></div>
+      <p class="empty" id="no-results" hidden>No items match that search.</p>
+    </section>
+
+    <!-- Resources -->
+    <section class="panel" aria-labelledby="resources-title">
+      <div class="panel-head">
+        <h2 id="resources-title">Extra resources</h2>
+        <span class="chip">Not tracked</span>
+      </div>
+      <ul class="resource-list" id="resource-list"></ul>
+    </section>
+
+    <!-- Settings -->
+    <section class="panel" id="settings" aria-labelledby="settings-title">
+      <div class="panel-head">
+        <h2 id="settings-title">Plan settings</h2>
+      </div>
+      <div class="settings-grid">
+        <div class="field">
+          <label for="start-date">Start date</label>
+          <input id="start-date" type="date">
+          <p class="hint">Week 1 starts on this date. Weekly targets and overdue marks follow it.</p>
+        </div>
+        <div class="field">
+          <label for="goal-hours">Weekly goal (hours)</label>
+          <input id="goal-hours" type="number" inputmode="numeric" min="1" max="60" step="1">
+          <p class="hint">Used for hours logged vs goal, and for the weekly view.</p>
+        </div>
+      </div>
+      <div class="backup">
+        <div>
+          <h3>Backup and move devices</h3>
+          <p class="hint">Export writes one JSON file with progress, notes, dates, and settings. Import restores it on any device.</p>
+        </div>
+        <div class="backup-actions">
+          <button class="btn" id="export-btn" type="button">Export progress</button>
+          <button class="btn btn-quiet" id="import-btn" type="button">Import progress</button>
+          <input id="import-file" class="sr-only" type="file" accept="application/json,.json" aria-label="Choose a progress file to import">
+        </div>
+      </div>
+      <div class="backup lock-block">
+        <div>
+          <h3>Passkey lock</h3>
+          <p class="hint">Ask for your fingerprint, face, or screen lock when this page opens on this device.</p>
+          <p class="hint">A hosted copy of these files is public. This lock keeps people off the page on this device. It does not make the files private.</p>
+          <p class="hint">"Add with a phone" makes the browser show a QR code. Scan it with your phone camera and approve. The passkey stays in your phone's password manager. If the browser asks how to save the passkey, pick "Use a phone".</p>
+          <p class="hint" id="lock-status" role="status"></p>
+        </div>
+        <div class="backup-actions">
+          <button class="btn" id="lock-add" type="button">Add passkey lock</button>
+          <button class="btn btn-quiet" id="lock-add-phone" type="button">Add with a phone</button>
+          <button class="btn btn-quiet" id="lock-remove" type="button" hidden>Remove passkey lock</button>
+        </div>
+      </div>
+      <p class="import-status" id="import-status" role="status"></p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <p>Progress stays in this browser. Export a backup before you clear site data.</p>
+      <p class="footer-meta">Works offline · No accounts · No tracking</p>
+    </div>
+  </footer>
+
+  <div class="lock-screen" id="lock-screen" role="dialog" aria-modal="true" aria-labelledby="lock-title">
+    <div class="lock-card">
+      <p class="eyebrow">Security Roadmap</p>
+      <h2 id="lock-title">Locked</h2>
+      <p class="hint">Use your fingerprint, face, or device screen lock to open your roadmap.</p>
+      <button class="btn btn-primary" id="lock-unlock" type="button">Unlock with passkey</button>
+      <p class="lock-msg" id="lock-msg" role="status"></p>
+      <button class="btn btn-quiet btn-small" id="lock-forget" type="button">Remove the lock on this device</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <canvas class="confetti" id="confetti" aria-hidden="true"></canvas>
+
+  <noscript>
+    <p class="noscript">This roadmap needs JavaScript to save your progress and work offline.</p>
+  </noscript>
+</body>
+</html>

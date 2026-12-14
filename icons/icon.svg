@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Security Roadmap">
+  <rect width="512" height="512" rx="112" fill="#0E2B23"/>
+  <path d="M154 120h204v132c0 68-36 106-102 140-66-34-102-72-102-140V120Z" fill="#6FD6AE"/>
+  <path d="M218 196l38 38-38 38" fill="none" stroke="#0E2B23" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="280" y="258" width="72" height="26" rx="6" fill="#0E2B23"/>
+</svg>
