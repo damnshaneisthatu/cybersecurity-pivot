@@ -1208,7 +1208,7 @@
     }
   }
 
-  async function pullSync() {
+  async function pullSync(fromNewPassphrase) {
     if (!syncMeta) return;
     if (!syncCapable()) {
       setSyncStatus("This browser cannot decrypt. Open the https address.");
@@ -1222,7 +1222,14 @@
         headers: { Accept: "application/json" }
       });
       if (response.status === 404) {
-        setSyncStatus("No copy on the server yet. Press Save to server first.");
+        if (fromNewPassphrase) {
+          /* A mistyped passphrase makes a new, empty name. Do not keep it. */
+          writeSyncMeta(null);
+          refreshSyncUI();
+          setSyncStatus("No copy for that passphrase. Check the words, then press Load again.");
+        } else {
+          setSyncStatus("No copy on the server yet. Press Save to server first.");
+        }
         return;
       }
       if (!response.ok) throw new Error(String(response.status));
@@ -1254,6 +1261,10 @@
       setSyncStatus(`Loaded ${remoteCount} checked items.`);
       toast("Progress loaded from the private copy.");
     } catch (error) {
+      if (fromNewPassphrase) {
+        writeSyncMeta(null);
+        refreshSyncUI();
+      }
       setSyncStatus("Could not load. Check the passphrase and the connection.");
       toast("The private copy did not load.");
     } finally {
@@ -1266,6 +1277,7 @@
       setSyncStatus("This browser cannot encrypt. Open the https address.");
       return;
     }
+    const fromNewPassphrase = !syncMeta;
     if (!syncMeta) {
       const pass = els.syncPass ? els.syncPass.value.trim() : "";
       if (pass.length < 12) {
@@ -1281,7 +1293,7 @@
       if (els.syncForget) els.syncForget.hidden = false;
       if (els.syncSave) els.syncSave.textContent = "Save to server";
     }
-    if (mode === "pull") await pullSync();
+    if (mode === "pull") await pullSync(fromNewPassphrase);
     else await pushSync();
   }
 
