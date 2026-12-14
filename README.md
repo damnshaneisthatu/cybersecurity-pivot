@@ -74,6 +74,23 @@ The page can ask for a passkey (fingerprint, face, or device screen lock) before
 
 This is a screen lock, not private data. A static host sends the same files to anyone, and a browser check cannot hide them for real. Keep real secrets out of this site. For private data you need a server that checks the passkey on the server.
 
+## Private sync
+
+Progress stays in this browser by default. Private sync adds an encrypted copy on a small server, so a second device can load it.
+
+- **Plan settings → Private sync**: type a passphrase (12 characters or more), then press **Turn on sync**.
+- The page makes a key from the passphrase (PBKDF2, 310,000 rounds). It encrypts the progress with AES-GCM and sends only the locked file to the server.
+- The server is `/api/vault` in `worker/index.js`. It keeps the file in a Cloudflare database (D1). It has no key, so it cannot read your ticks or notes.
+- On a second device, type the same passphrase and press **Load from server**. After you confirm, the copy replaces that device's progress.
+- **Forget this device** removes the key from this browser. The server copy stays.
+- Progress also stays in the browser, so the page still works offline.
+
+Limits:
+
+- Anyone who learns the passphrase can read and replace the copy. Use a long one.
+- This browser keeps the derived key in local storage. A stolen, unlocked device can decrypt the server copy. The passkey lock covers the page, not the storage.
+- The copy is replaced as a whole, so use one device at a time. Press **Load from server** before you work on the second device.
+
 ## Set it as the homepage
 
 **Chrome or Edge, desktop:** Settings → On startup → Open a specific page or set of pages → Add a new page → paste the URL.

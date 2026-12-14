@@ -63,6 +63,11 @@
     lockAddPhone: $("#lock-add-phone"),
     lockRemove: $("#lock-remove"),
     lockStatus: $("#lock-status"),
+    syncPass: $("#sync-pass"),
+    syncSave: $("#sync-save"),
+    syncLoad: $("#sync-load"),
+    syncForget: $("#sync-forget"),
+    syncStatus: $("#sync-status"),
     themeBtn: $("#theme-btn"),
     themeIcon: $("#theme-icon"),
     themeLabel: $("#theme-label"),
@@ -307,6 +312,7 @@
     } catch (error) {
       toast("This browser blocked local saving. Export soon.");
     }
+    scheduleSync();
   }
 
   function markActivityToday() {
@@ -1055,6 +1061,238 @@
     reader.readAsText(file);
   }
 
+  /* ---------------- Private sync ----------------
+     The page encrypts the state here, with a key made from the passphrase.
+     The server keeps only the ciphertext, so it cannot read your progress. */
+
+  const SYNC_KEY = "shane-security-roadmap-sync";
+  const SYNC_ENDPOINT = "https://shane-security-roadmap-btwcgc-preview.freebuff.site/api/vault";
+  const SYNC_SALT = "security-roadmap-vault-v1";
+  const SYNC_ITERATIONS = 310000;
+  const SYNC_WAIT = 4000;
+  const encoder = new TextEncoder();
+
+  let syncMeta = readSyncMeta();
+  let syncTimer = 0;
+  let syncBusy = false;
+
+  function readSyncMeta() {
+    try {
+      const raw = localStorage.getItem(SYNC_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed.id !== "string" || typeof parsed.key !== "string") return null;
+      return parsed;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function writeSyncMeta(meta) {
+    syncMeta = meta;
+    try {
+      if (meta) localStorage.setItem(SYNC_KEY, JSON.stringify(meta));
+      else localStorage.removeItem(SYNC_KEY);
+    } catch (error) {
+      /* The sync then works for this visit only. */
+    }
+  }
+
+  function concatBytes(first, second) {
+    const out = new Uint8Array(first.length + second.length);
+    out.set(first, 0);
+    out.set(second, first.length);
+    return out;
+  }
+
+  function toHex(bytes) {
+    return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  }
+
+  async function sha256(bytes) {
+    return new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  }
+
+  async function deriveVault(passphrase) {
+    const base = await crypto.subtle.importKey("raw", encoder.encode(passphrase), "PBKDF2", false, ["deriveBits"]);
+    const bits = await crypto.subtle.deriveBits(
+      { name: "PBKDF2", salt: encoder.encode(SYNC_SALT), iterations: SYNC_ITERATIONS, hash: "SHA-256" },
+      base,
+      256
+    );
+    const root = new Uint8Array(bits);
+    const keyBytes = await sha256(concatBytes(root, encoder.encode("key")));
+    const id = toHex(await sha256(concatBytes(root, encoder.encode("id"))));
+    const verifier = toHex(await sha256(concatBytes(root, encoder.encode("verifier"))));
+    return { id, verifier, keyBytes };
+  }
+
+  function importSyncKey() {
+    return crypto.subtle.importKey("raw", fromBase64Url(syncMeta.key), "AES-GCM", false, ["encrypt", "decrypt"]);
+  }
+
+  async function encryptState() {
+    const key = await importSyncKey();
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const data = encoder.encode(JSON.stringify(state));
+    const cipher = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, data));
+    return { iv: toBase64Url(iv), ciphertext: toBase64Url(cipher) };
+  }
+
+  async function decryptState(ivText, cipherText) {
+    const key = await importSyncKey();
+    const plain = await crypto.subtle.decrypt(
+      { name: "AES-GCM", iv: fromBase64Url(ivText) },
+      key,
+      fromBase64Url(cipherText)
+    );
+    return JSON.parse(new TextDecoder().decode(plain));
+  }
+
+  function setSyncStatus(text) {
+    if (els.syncStatus) els.syncStatus.textContent = text;
+  }
+
+  function syncCapable() {
+    return Boolean(window.crypto && crypto.subtle && window.fetch);
+  }
+
+  function refreshSyncUI() {
+    const on = Boolean(syncMeta);
+    if (els.syncForget) els.syncForget.hidden = !on;
+    if (els.syncPass) els.syncPass.hidden = on;
+    if (els.syncSave) els.syncSave.textContent = on ? "Save to server" : "Turn on sync";
+    if (!on) {
+      setSyncStatus("Sync is off. Progress stays in this browser only.");
+    } else if (syncMeta.updatedAt) {
+      const when = new Date(syncMeta.updatedAt);
+      setSyncStatus(`Sync is on. Last saved ${when.toLocaleString()}.`);
+    } else {
+      setSyncStatus("Sync is on. Press Save to server to upload this device's progress.");
+    }
+  }
+
+  function scheduleSync() {
+    if (!syncMeta || syncBusy) return;
+    window.clearTimeout(syncTimer);
+    syncTimer = window.setTimeout(() => {
+      pushSync();
+    }, SYNC_WAIT);
+  }
+
+  async function pushSync() {
+    if (!syncMeta) return;
+    if (!syncCapable()) {
+      setSyncStatus("This browser cannot encrypt. Open the https address.");
+      return;
+    }
+    syncBusy = true;
+    setSyncStatus("Encrypting and saving…");
+    try {
+      const { iv, ciphertext } = await encryptState();
+      const response = await window.fetch(SYNC_ENDPOINT, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: syncMeta.id, verifier: syncMeta.verifier, iv, ciphertext })
+      });
+      if (!response.ok) throw new Error(String(response.status));
+      const data = await response.json();
+      syncMeta.updatedAt = data.updatedAt;
+      writeSyncMeta(syncMeta);
+      setSyncStatus(`Saved ${new Date(data.updatedAt).toLocaleString()}.`);
+    } catch (error) {
+      setSyncStatus("Could not save. Check your connection, then press Save again.");
+      toast("The private copy did not save.");
+    } finally {
+      syncBusy = false;
+    }
+  }
+
+  async function pullSync() {
+    if (!syncMeta) return;
+    if (!syncCapable()) {
+      setSyncStatus("This browser cannot decrypt. Open the https address.");
+      return;
+    }
+    if (syncBusy) return;
+    syncBusy = true;
+    setSyncStatus("Looking for the saved copy…");
+    try {
+      const response = await window.fetch(`${SYNC_ENDPOINT}?id=${syncMeta.id}`, {
+        headers: { Accept: "application/json" }
+      });
+      if (response.status === 404) {
+        setSyncStatus("No copy on the server yet. Press Save to server first.");
+        return;
+      }
+      if (!response.ok) throw new Error(String(response.status));
+      const data = await response.json();
+      const incoming = normalizeState(await decryptState(data.iv, data.ciphertext));
+      const localCount = Object.keys(state.done).length;
+      const remoteCount = Object.keys(incoming.done).length;
+      if (localCount > 0) {
+        const ok = window.confirm(
+          `Load the saved copy? It has ${remoteCount} checked items. This device has ${localCount}. The copy here is replaced.`
+        );
+        if (!ok) {
+          setSyncStatus("Load cancelled. This device keeps its progress.");
+          return;
+        }
+      }
+      state = incoming;
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (error) {
+        /* Loaded for this visit only. */
+      }
+      applyTheme();
+      viewWeek = currentWeek();
+      els.search.value = "";
+      renderAll();
+      syncMeta.updatedAt = data.updatedAt;
+      writeSyncMeta(syncMeta);
+      setSyncStatus(`Loaded ${remoteCount} checked items.`);
+      toast("Progress loaded from the private copy.");
+    } catch (error) {
+      setSyncStatus("Could not load. Check the passphrase and the connection.");
+      toast("The private copy did not load.");
+    } finally {
+      syncBusy = false;
+    }
+  }
+
+  async function startSync(mode) {
+    if (!syncCapable()) {
+      setSyncStatus("This browser cannot encrypt. Open the https address.");
+      return;
+    }
+    if (!syncMeta) {
+      const pass = els.syncPass ? els.syncPass.value.trim() : "";
+      if (pass.length < 12) {
+        setSyncStatus("Type a passphrase of 12 characters or more first.");
+        els.syncPass.focus();
+        return;
+      }
+      setSyncStatus("Making the key…");
+      const vault = await deriveVault(pass);
+      writeSyncMeta({ id: vault.id, verifier: vault.verifier, key: toBase64Url(vault.keyBytes) });
+      els.syncPass.value = "";
+      if (els.syncPass) els.syncPass.hidden = true;
+      if (els.syncForget) els.syncForget.hidden = false;
+      if (els.syncSave) els.syncSave.textContent = "Save to server";
+    }
+    if (mode === "pull") await pullSync();
+    else await pushSync();
+  }
+
+  function forgetSync() {
+    const ok = window.confirm("Stop syncing on this device? The encrypted copy stays on the server. Your progress stays here.");
+    if (!ok) return;
+    writeSyncMeta(null);
+    refreshSyncUI();
+    toast("Sync is off on this device.");
+  }
+
   /* ---------------- Passkey lock ---------------- */
 
   let lockConfig = null;
@@ -1278,6 +1516,9 @@
     if (els.lockForget) els.lockForget.addEventListener("click", removePasskey);
     if (els.lockAdd) els.lockAdd.addEventListener("click", () => addPasskey("device"));
     if (els.lockAddPhone) els.lockAddPhone.addEventListener("click", () => addPasskey("phone"));
+    if (els.syncSave) els.syncSave.addEventListener("click", () => startSync("push"));
+    if (els.syncLoad) els.syncLoad.addEventListener("click", () => startSync("pull"));
+    if (els.syncForget) els.syncForget.addEventListener("click", forgetSync);
     if (els.lockRemove) els.lockRemove.addEventListener("click", removePasskey);
 
     $("#phases").addEventListener("click", (event) => {
@@ -1496,6 +1737,9 @@
       setLocked(true);
       els.lockUnlock.focus({ preventScroll: true });
     }
+
+    refreshSyncUI();
+    if (!stored && syncMeta) pullSync();
 
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {

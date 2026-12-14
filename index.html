@@ -221,6 +221,23 @@
           <button class="btn btn-quiet" id="lock-remove" type="button" hidden>Remove passkey lock</button>
         </div>
       </div>
+      <div class="backup sync-block">
+        <div>
+          <h3>Private sync</h3>
+          <p class="hint">Progress is encrypted on this device, then saved to a private database. The server keeps only the locked file, so it cannot read your ticks or notes.</p>
+          <div class="field">
+            <label for="sync-pass">Sync passphrase</label>
+            <input id="sync-pass" type="password" autocomplete="current-password" spellcheck="false" minlength="12">
+            <p class="hint">12 characters or more. The same passphrase on another device finds the same copy. This device remembers the key, not the words.</p>
+          </div>
+          <p class="hint" id="sync-status" role="status"></p>
+        </div>
+        <div class="backup-actions">
+          <button class="btn" id="sync-save" type="button">Turn on sync</button>
+          <button class="btn btn-quiet" id="sync-load" type="button">Load from server</button>
+          <button class="btn btn-quiet" id="sync-forget" type="button" hidden>Forget this device</button>
+        </div>
+      </div>
       <p class="import-status" id="import-status" role="status"></p>
     </section>
   </main>

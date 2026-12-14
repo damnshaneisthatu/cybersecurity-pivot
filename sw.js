@@ -1,6 +1,6 @@
 /* Security Roadmap service worker.
    Bump CACHE when you change any file, so installed copies get the update. */
-const CACHE = "security-roadmap-v12";
+const CACHE = "security-roadmap-v13";
 const ASSETS = [
   "./",
   "./index.html",
